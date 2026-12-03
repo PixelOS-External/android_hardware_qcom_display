@@ -36,6 +36,8 @@
 #include <utils/sys.h>
 #include <utils/Timers.h>
 
+#include <mutex>
+
 namespace sdm {
 
 enum PerfHintThreadType {
