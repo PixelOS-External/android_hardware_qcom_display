@@ -1275,6 +1275,18 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayers *hw_layers,
     planes_reset_cache_ = false;
   }
 
+#ifdef UDFPS_ZPOS
+  // The driver enters FOD mode only for a plane that carries the FOD pressed bit. A FOD
+  // pressed layer composed by the GPU has no plane of its own, so the GPU target carries it.
+  bool fod_pressed_on_gpu = false;
+  for (Layer *stack_layer : hw_layer_info.stack->layers) {
+    if (stack_layer->flags.fod_pressed && stack_layer->composition == kCompositionGPU) {
+      fod_pressed_on_gpu = true;
+      break;
+    }
+  }
+#endif
+
   for (uint32_t i = 0; i < hw_layer_count; i++) {
     Layer &layer = hw_layer_info.hw_layers.at(i);
     LayerBuffer *input_buffer = &layer.input_buffer;
@@ -1307,7 +1319,8 @@ void HWDeviceDRM::SetupAtomic(Fence::ScopedRef &scoped_ref, HWLayers *hw_layers,
 
 #ifdef UDFPS_ZPOS
           uint32_t z_order = pipe_info->z_order;
-          if (layer.flags.fod_pressed) {
+          if (layer.flags.fod_pressed ||
+              (fod_pressed_on_gpu && layer.composition == kCompositionGPUTarget)) {
             z_order |= FOD_PRESSED_LAYER_ZORDER;
           }
           drm_atomic_intf_->Perform(DRMOps::PLANE_SET_ZORDER, pipe_id, z_order);
